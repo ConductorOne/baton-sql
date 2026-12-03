@@ -72,7 +72,7 @@ func TestRunQueryBlobChokepoint(t *testing.T) {
 	_, err = s.runQuery(t.Context(), s.db, nil, "SELECT username, role_name FROM user_roles", nil, nil, func(ctx context.Context, rowMap map[string]interface{}) (bool, error) {
 		inputs := s.env.SyncInputsWithResource(rowMap, &v2.Resource{
 			Id: &v2.ResourceId{
-				ResourceType: &v2.ResourceType{Id: "user"},
+				ResourceType: "user",
 				Resource:     "viewer",
 			},
 		})
