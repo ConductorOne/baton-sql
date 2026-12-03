@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/conductorone/baton-sql/pkg/database"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_clampPageSize(t *testing.T) {
@@ -586,6 +587,34 @@ func Test_parseQueryOpts(t *testing.T) {
 			if paginationUsed != tt.paginationUsed {
 				t.Errorf("parseQueryOpts() got = %v, want %v", paginationUsed, tt.paginationUsed)
 			}
+		})
+	}
+}
+
+func Test_normalizeRowValue(t *testing.T) {
+	tests := []struct {
+		name string
+		in   any
+		want any
+	}{
+		{"[]byte converts to string", []byte("value"), "value"},
+		{"untyped nil passes through", nil, nil},
+		{"string unchanged", "s", "s"},
+		{"int64 unchanged", int64(1), int64(1)},
+		// Typed-nil []byte converts to "" — the accepted deterministic helper
+		// behavior (string(b) of a nil slice). No supported driver delivers
+		// NULL this way: database/sql reports NULL as untyped nil into
+		// interface{} scan targets, which passes through unchanged.
+		{"typed-nil []byte converts to empty string", []byte(nil), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := normalizeRowValue(tt.in)
+			if tt.in == nil {
+				require.Nil(t, got)
+				return
+			}
+			require.Equal(t, tt.want, got)
 		})
 	}
 }
