@@ -601,8 +601,10 @@ func Test_normalizeRowValue(t *testing.T) {
 		{"untyped nil passes through", nil, nil},
 		{"string unchanged", "s", "s"},
 		{"int64 unchanged", int64(1), int64(1)},
-		// Typed-nil []byte (a driver shape for some engines) converts to "" —
-		// the accepted behavior per the plan; untyped nil (NULL) stays nil.
+		// Typed-nil []byte converts to "" — the accepted deterministic helper
+		// behavior (string(b) of a nil slice). No supported driver delivers
+		// NULL this way: database/sql reports NULL as untyped nil into
+		// interface{} scan targets, which passes through unchanged.
 		{"typed-nil []byte converts to empty string", []byte(nil), ""},
 	}
 	for _, tt := range tests {

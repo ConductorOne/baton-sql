@@ -68,8 +68,13 @@ func TestRunQueryBlobChokepoint(t *testing.T) {
 
 	s := newEventTestSyncer(t, db, ".id")
 
+	var seen []string
 	var nullMatches []string
 	_, err = s.runQuery(t.Context(), s.db, nil, "SELECT username, role_name FROM user_roles", nil, nil, func(ctx context.Context, rowMap map[string]interface{}) (bool, error) {
+		username, ok := rowMap["username"].(string)
+		require.True(t, ok)
+		seen = append(seen, username)
+
 		inputs := s.env.SyncInputsWithResource(rowMap, &v2.Resource{
 			Id: &v2.ResourceId{
 				ResourceType: "user",
@@ -79,7 +84,7 @@ func TestRunQueryBlobChokepoint(t *testing.T) {
 
 		skip, err := s.env.EvaluateBool(ctx, ".role_name != resource.ID", inputs)
 		require.NoError(t, err)
-		if rowMap["username"] == "u1" {
+		if username == "u1" {
 			// []byte("viewer") compared EQUAL to the string literal "viewer":
 			// the skip did NOT fire for the u1 row.
 			require.False(t, skip, "u1: normalized []byte must compare equal to the string literal")
@@ -93,12 +98,13 @@ func TestRunQueryBlobChokepoint(t *testing.T) {
 		isNull, err := s.env.EvaluateBool(ctx, ".role_name == null", inputs)
 		require.NoError(t, err)
 		if isNull {
-			username, ok := rowMap["username"].(string)
-			require.True(t, ok)
 			nullMatches = append(nullMatches, username)
 		}
 		return true, nil
 	})
 	require.NoError(t, err)
+	// Both rows were visited through the real scan path, so the u1 asserts
+	// above cannot be silently skipped by a harness drift.
+	require.Equal(t, []string{"u1", "u2"}, seen)
 	require.Equal(t, []string{"u2"}, nullMatches)
 }
