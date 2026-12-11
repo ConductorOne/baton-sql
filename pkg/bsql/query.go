@@ -305,6 +305,17 @@ func (s *SQLSyncer) prepareQuery(pToken *pagination.Token, query string, pOpts *
 	return q, qArgs, pCtx, nil
 }
 
+// normalizeRowValue converts driver byte-slice values to string so CEL string
+// comparisons work uniformly across engines. NULL (untyped nil) passes through
+// untouched. Pagination's lastRowID is deliberately left raw; nextPageToken
+// already handles both []byte and string forms.
+func normalizeRowValue(v any) any {
+	if b, ok := v.([]byte); ok {
+		return string(b)
+	}
+	return v
+}
+
 func (s *SQLSyncer) nextPageToken(pCtx *paginationContext, lastRowID any) (string, error) {
 	if pCtx == nil {
 		return "", nil
@@ -954,7 +965,7 @@ func (s *SQLSyncer) runQuery(
 		foundPaginationKey := false
 		rowMap := make(map[string]interface{})
 		for i, colName := range columns {
-			rowMap[colName] = values[i]
+			rowMap[colName] = normalizeRowValue(values[i])
 			if pCtx != nil && pCtx.PrimaryKey == colName {
 				lastRowID = values[i]
 				foundPaginationKey = true
@@ -1087,7 +1098,7 @@ func (s *SQLSyncer) RunGrantProvisioning(
 				}
 
 				if mapping.SkipIf != "" {
-					skip, err := s.env.EvaluateBool(ctx, mapping.SkipIf, rowMap)
+					skip, err := s.env.EvaluateBool(ctx, mapping.SkipIf, s.env.SyncInputs(rowMap))
 					if err != nil {
 						return false, fmt.Errorf("failed to evaluate skip_if: %w", err)
 					}
