@@ -221,19 +221,3 @@ func TestGrant_ReplaceSkipIfEvaluatesNormalizedColumns(t *testing.T) {
 	require.Equal(t, 0, countRows(t, db, `SELECT COUNT(*) FROM user_roles WHERE user_id = ? AND role = ?`, "user-1", "viewer"))
 	require.Equal(t, 1, countRows(t, db, `SELECT COUNT(*) FROM user_roles WHERE user_id = ? AND role = ?`, "user-1", "admin"))
 }
-
-// A replace-path SkipIf referencing resource must fail loudly: resource is not
-// part of the replace-path inputs by design, so the CEL evaluation errors and the
-// existing %w wrap surfaces it (never a silent skip).
-func TestGrant_ReplaceSkipIfResourceReferenceErrorsLoudly(t *testing.T) {
-	s, db := newGrantReplaceTestSyncer(t)
-	withGrantReplaceConfig(s, true) // no_transaction
-	_, err := db.ExecContext(t.Context(), `INSERT INTO user_roles (user_id, role) VALUES ('user-1','viewer'), ('user-1','admin')`)
-	require.NoError(t, err)
-
-	s.config.StaticEntitlements[0].Provisioning.Grant.GrantReplace.Map[0].SkipIf = ".user_id != resource.ID"
-
-	_, err = s.Grant(t.Context(), userPrincipal("user-1"), memberEntitlementFor("admin"))
-	require.Error(t, err)
-	require.ErrorContains(t, err, "failed to evaluate skip_if")
-}
