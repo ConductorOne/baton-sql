@@ -440,7 +440,7 @@ resource_types:
           strategy: "offset"
           primary_key: "username"
         map:
-          - skip_if: "string(.role_name) != resource.ID"
+          - skip_if: ".role_name != resource.ID"
             principal_id: ".username"
             principal_type: "user"
             entitlement_id: "member"
